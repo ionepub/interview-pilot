@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+
+# Database
+database/*.db
+database/*.db-journal
+database/*.db-wal
+
+# Uploaded files
+data/
+
+# Build output
+dist/
+build/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Claude Code - user-specific settings
+.claude/settings.local.json
+.claude/memory/
+.claude/worktrees/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.sln
+*.suo
+
+# Temporary files
+*.tmp
+*.temp

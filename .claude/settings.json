@@ -1,0 +1,35 @@
+{
+  "hooks": {
+    "preToolUse": [
+      {
+        "pattern": "Edit(.*\\.env*)",
+        "message": "请直接使用 Bash 工具修改 .env 文件，这需要显式确认"
+      },
+      {
+        "pattern": "Edit(.*package-lock\\.json)",
+        "message": "请使用 Bash 运行 'npm install' 来更新 lock 文件"
+      },
+      {
+        "pattern": "Edit(.*node_modules)",
+        "message": "node_modules 目录不应直接编辑"
+      }
+    ],
+    "postToolUse": [
+      {
+        "pattern": "Edit(.*\\.(jsx?|css))",
+        "command": "npx prettier --write \"{{filepath}}\" 2>/dev/null || true",
+        "type": "file"
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(npm install *)",
+      "Bash(npm run *)",
+      "Bash(pkill -f \"node server.js\")",
+      "Bash(curl *)",
+      "Bash(python3 -m json.tool)",
+      "Bash(npx prettier *)"
+    ]
+  }
+}

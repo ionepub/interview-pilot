@@ -1,0 +1,91 @@
+const BASE_URL = '/api';
+
+export const api = {
+  async getPositions() {
+    const res = await fetch(`${BASE_URL}/positions`);
+    return res.json();
+  },
+
+  async createPosition(data) {
+    const res = await fetch(`${BASE_URL}/positions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
+
+  async updatePosition(id, data) {
+    const res = await fetch(`${BASE_URL}/positions/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
+
+  async deletePosition(id) {
+    const res = await fetch(`${BASE_URL}/positions/${id}`, {
+      method: 'DELETE',
+    });
+    return res.json();
+  },
+
+  async updateRequirements(id, requirements_text) {
+    const res = await fetch(`${BASE_URL}/positions/${id}/requirements`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requirements_text }),
+    });
+    return res.json();
+  },
+
+  async updateFramework(id, interview_framework) {
+    const res = await fetch(`${BASE_URL}/positions/${id}/framework`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ interview_framework }),
+    });
+    return res.json();
+  },
+
+  async getResumes(position_id) {
+    const url = position_id
+      ? `${BASE_URL}/resumes?position_id=${position_id}`
+      : `${BASE_URL}/resumes`;
+    const res = await fetch(url);
+    return res.json();
+  },
+
+  async getResumeById(id) {
+    const res = await fetch(`${BASE_URL}/resumes/${id}`);
+    if (!res.ok) throw new Error('Resume not found');
+    return res.json();
+  },
+
+  async createResume(formData) {
+    const res = await fetch(`${BASE_URL}/resumes`, {
+      method: 'POST',
+      body: formData,
+    });
+    return res.json();
+  },
+
+  async deleteResume(id) {
+    const res = await fetch(`${BASE_URL}/resumes/${id}`, {
+      method: 'DELETE',
+    });
+    return res.json();
+  },
+
+  async updateNotes(resumeId, notes) {
+    const res = await fetch(`${BASE_URL}/resumes/${resumeId}/notes`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ notes }),
+    });
+    return res.json();
+  },
+};
+
+export const getFileUrl = filename => `/files/${filename}`;
