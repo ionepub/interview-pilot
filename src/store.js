@@ -4,6 +4,7 @@ export const useStore = create((set, get) => ({
   positions: [],
   selectedPosition: null,
   selectedResume: null,
+  appMode: 'interview',
 
   setPositions: positions => set({ positions }),
 
@@ -33,4 +34,6 @@ export const useStore = create((set, get) => ({
   setSelectedPosition: position => set({ selectedPosition: position }),
 
   setSelectedResume: resume => set({ selectedResume: resume }),
+
+  setAppMode: appMode => set({ appMode }),
 }));

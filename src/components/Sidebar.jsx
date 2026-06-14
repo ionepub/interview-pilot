@@ -11,15 +11,18 @@ export default function Sidebar({ onResumeSelect }) {
     deletePosition,
     selectedPosition,
     setSelectedPosition,
+    setAppMode,
   } = useStore();
   const [showUpload, setShowUpload] = useState(null);
   const [uploadForm, setUploadForm] = useState({
     candidate_name: '',
     interview_time: '',
+    interview_round: 1,
     file: null,
   });
   const [expandedPositions, setExpandedPositions] = useState(new Set());
   const [allResumes, setAllResumes] = useState([]);
+  const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
     loadPositions();
@@ -53,11 +56,17 @@ export default function Sidebar({ onResumeSelect }) {
     formData.append('position_id', positionId);
     formData.append('candidate_name', uploadForm.candidate_name);
     formData.append('interview_time', uploadForm.interview_time);
+    formData.append('interview_round', uploadForm.interview_round);
     formData.append('pdf', uploadForm.file);
 
     await api.createResume(formData);
     setShowUpload(null);
-    setUploadForm({ candidate_name: '', interview_time: '', file: null });
+    setUploadForm({
+      candidate_name: '',
+      interview_time: '',
+      interview_round: 1,
+      file: null,
+    });
     loadResumes();
   };
 
@@ -95,10 +104,33 @@ export default function Sidebar({ onResumeSelect }) {
     setExpandedPositions(newExpanded);
   };
 
+  if (collapsed) {
+    return (
+      <div className="w-10 bg-gray-800 h-screen flex flex-col items-center border-r border-gray-700 py-4">
+        <button
+          onClick={() => setCollapsed(false)}
+          className="text-gray-300 hover:text-white hover:bg-gray-700 rounded px-2 py-1"
+          title="展开菜单"
+        >
+          ▶
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="w-64 bg-gray-800 h-screen flex flex-col border-r border-gray-700">
       <div className="p-4 border-b border-gray-700">
-        <h1 className="text-xl font-bold mb-3">Interview Pilot</h1>
+        <div className="flex items-center justify-between mb-3">
+          <h1 className="text-xl font-bold">Interview Pilot</h1>
+          <button
+            onClick={() => setCollapsed(true)}
+            className="text-gray-400 hover:text-white hover:bg-gray-700 rounded px-2 py-1"
+            title="收起菜单"
+          >
+            ◀
+          </button>
+        </div>
         <button
           onClick={handleCreatePosition}
           className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded flex items-center gap-2"
@@ -131,12 +163,24 @@ export default function Sidebar({ onResumeSelect }) {
                   </span>
                   <span className="font-medium truncate">{position.name}</span>
                 </div>
-                <button
-                  onClick={e => handleDeletePosition(position.id, e)}
-                  className="p-1 hover:bg-red-600/50 rounded"
-                >
-                  <TrashIcon size={14} />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={e => {
+                      e.stopPropagation();
+                      setSelectedPosition(position);
+                      setAppMode('positionConfig');
+                    }}
+                    className="px-2 py-1 text-xs text-blue-400 hover:bg-gray-600 rounded"
+                  >
+                    配置
+                  </button>
+                  <button
+                    onClick={e => handleDeletePosition(position.id, e)}
+                    className="p-1 hover:bg-red-600/50 rounded"
+                  >
+                    <TrashIcon size={14} />
+                  </button>
+                </div>
               </div>
 
               {isExpanded && (
@@ -147,13 +191,17 @@ export default function Sidebar({ onResumeSelect }) {
                     resumes.map(resume => (
                       <div
                         key={resume.id}
-                        onClick={() => onResumeSelect?.(resume.id)}
+                        onClick={() => {
+                          setAppMode('interview');
+                          onResumeSelect?.(resume.id);
+                        }}
                         className="p-2 text-sm hover:bg-gray-700/30 rounded cursor-pointer text-gray-300"
                       >
                         <div className="font-medium">
                           {resume.candidate_name}
                         </div>
                         <div className="text-xs text-gray-500">
+                          第 {resume.interview_round || 1} 面 ·{' '}
                           {formatTime(resume.interview_time)}
                         </div>
                       </div>
@@ -196,6 +244,22 @@ export default function Sidebar({ onResumeSelect }) {
                         }
                         className="w-full bg-gray-600 text-white p-2 rounded text-sm mb-2"
                       />
+                      <select
+                        value={uploadForm.interview_round}
+                        onChange={e =>
+                          setUploadForm({
+                            ...uploadForm,
+                            interview_round: parseInt(e.target.value),
+                          })
+                        }
+                        className="w-full bg-gray-600 text-white p-2 rounded text-sm mb-2"
+                      >
+                        {[1, 2, 3, 4].map(round => (
+                          <option key={round} value={round}>
+                            第 {round} 面
+                          </option>
+                        ))}
+                      </select>
                       <input
                         type="file"
                         accept=".pdf"

@@ -49,6 +49,15 @@ export const api = {
     return res.json();
   },
 
+  async updateScoringTemplates(id, scoring_templates) {
+    const res = await fetch(`${BASE_URL}/positions/${id}/scoring-templates`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scoring_templates }),
+    });
+    return res.json();
+  },
+
   async getResumes(position_id) {
     const url = position_id
       ? `${BASE_URL}/resumes?position_id=${position_id}`
@@ -83,6 +92,38 @@ export const api = {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ notes }),
+    });
+    return res.json();
+  },
+
+  async updateCheckedFrameworkItems(resumeId, checkedFrameworkItems) {
+    const res = await fetch(
+      `${BASE_URL}/resumes/${resumeId}/checked-framework-items`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          checked_framework_items: checkedFrameworkItems,
+        }),
+      }
+    );
+    return res.json();
+  },
+
+  async updateResumeScoring(resumeId, data) {
+    const res = await fetch(`${BASE_URL}/resumes/${resumeId}/scoring`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
+
+  async updateConclusion(resumeId, interview_conclusion) {
+    const res = await fetch(`${BASE_URL}/resumes/${resumeId}/conclusion`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ interview_conclusion }),
     });
     return res.json();
   },
