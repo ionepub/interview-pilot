@@ -3,7 +3,11 @@ import { useStore } from '../store';
 import { api } from '../api/client';
 import { PlusIcon, UploadIcon, TrashIcon } from 'lucide-react';
 
-export default function Sidebar({ onResumeSelect }) {
+export default function Sidebar({
+  onResumeSelect,
+  selectedResumeId,
+  selectedResumePositionId,
+}) {
   const {
     positions,
     setPositions,
@@ -78,6 +82,16 @@ export default function Sidebar({ onResumeSelect }) {
   useEffect(() => {
     loadResumes();
   }, [positions]);
+
+  useEffect(() => {
+    if (!selectedResumePositionId) return;
+
+    setExpandedPositions(previous => {
+      const nextExpanded = new Set(previous);
+      nextExpanded.add(selectedResumePositionId);
+      return nextExpanded;
+    });
+  }, [selectedResumePositionId]);
 
   const getResumesByPosition = positionId => {
     return allResumes
@@ -188,24 +202,38 @@ export default function Sidebar({ onResumeSelect }) {
                   {resumes.length === 0 ? (
                     <div className="text-gray-500 text-sm py-2">暂无简历</div>
                   ) : (
-                    resumes.map(resume => (
-                      <div
-                        key={resume.id}
-                        onClick={() => {
-                          setAppMode('interview');
-                          onResumeSelect?.(resume.id);
-                        }}
-                        className="p-2 text-sm hover:bg-gray-700/30 rounded cursor-pointer text-gray-300"
-                      >
-                        <div className="font-medium">
-                          {resume.candidate_name}
+                    resumes.map(resume => {
+                      const isSelectedResume = selectedResumeId === resume.id;
+
+                      return (
+                        <div
+                          key={resume.id}
+                          onClick={() => {
+                            setAppMode('interview');
+                            onResumeSelect?.(resume.id);
+                          }}
+                          className={`p-2 text-sm rounded cursor-pointer transition-colors ${
+                            isSelectedResume
+                              ? 'bg-blue-600/25 text-white ring-1 ring-blue-500/50'
+                              : 'text-gray-300 hover:bg-gray-700/30'
+                          }`}
+                        >
+                          <div className="font-medium">
+                            {resume.candidate_name}
+                          </div>
+                          <div
+                            className={`text-xs ${
+                              isSelectedResume
+                                ? 'text-blue-200'
+                                : 'text-gray-500'
+                            }`}
+                          >
+                            第 {resume.interview_round || 1} 面 ·{' '}
+                            {formatTime(resume.interview_time)}
+                          </div>
                         </div>
-                        <div className="text-xs text-gray-500">
-                          第 {resume.interview_round || 1} 面 ·{' '}
-                          {formatTime(resume.interview_time)}
-                        </div>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
 
                   <button

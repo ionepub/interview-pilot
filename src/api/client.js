@@ -127,6 +127,15 @@ export const api = {
     });
     return res.json();
   },
+
+  async updateResumeDraft(resumeId, resume_draft_text) {
+    const res = await fetch(`${BASE_URL}/resumes/${resumeId}/draft`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resume_draft_text }),
+    });
+    return res.json();
+  },
 };
 
 export const getFileUrl = filename => `/files/${filename}`;

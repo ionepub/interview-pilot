@@ -31,6 +31,7 @@ async function initDB() {
   addColumnIfMissing('resumes', 'custom_scoring_template', 'TEXT');
   addColumnIfMissing('resumes', 'scores', "TEXT DEFAULT '[]'");
   addColumnIfMissing('resumes', 'interview_conclusion', "TEXT DEFAULT ''");
+  addColumnIfMissing('resumes', 'resume_draft_text', "TEXT DEFAULT ''");
   db.close();
   console.log('Database initialized');
 }
@@ -140,6 +141,7 @@ app.get('/api/resumes', (req, res) => {
       ? JSON.parse(r.custom_scoring_template)
       : null;
     r.scores = JSON.parse(r.scores || '[]');
+    r.resume_draft_text = r.resume_draft_text || '';
   });
   res.json(resumes);
 });
@@ -170,9 +172,10 @@ app.post('/api/resumes', upload.single('pdf'), (req, res) => {
       interview_direction,
       custom_scoring_template,
       scores,
-      interview_conclusion
+      interview_conclusion,
+      resume_draft_text
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   stmt.run(
     id,
@@ -186,6 +189,7 @@ app.post('/api/resumes', upload.single('pdf'), (req, res) => {
     interview_direction,
     null,
     '[]',
+    '',
     ''
   );
 
@@ -201,7 +205,8 @@ app.post('/api/resumes', upload.single('pdf'), (req, res) => {
     interview_direction,
     custom_scoring_template: null,
     scores: [],
-    interview_conclusion: ''
+    interview_conclusion: '',
+    resume_draft_text: ''
   });
 });
 
@@ -215,6 +220,7 @@ app.get('/api/resumes/:id', (req, res) => {
       ? JSON.parse(resume.custom_scoring_template)
       : null;
     resume.scores = JSON.parse(resume.scores || '[]');
+    resume.resume_draft_text = resume.resume_draft_text || '';
     res.json(resume);
   } else {
     res.status(404).json({ error: 'Resume not found' });
@@ -270,6 +276,14 @@ app.put('/api/resumes/:id/conclusion', (req, res) => {
   const { interview_conclusion = '' } = req.body;
   const stmt = db.prepare('UPDATE resumes SET interview_conclusion = ? WHERE id = ?');
   stmt.run(interview_conclusion, id);
+  res.json({ success: true });
+});
+
+app.put('/api/resumes/:id/draft', (req, res) => {
+  const { id } = req.params;
+  const { resume_draft_text = '' } = req.body;
+  const stmt = db.prepare('UPDATE resumes SET resume_draft_text = ? WHERE id = ?');
+  stmt.run(resume_draft_text, id);
   res.json({ success: true });
 });
 
