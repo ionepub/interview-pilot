@@ -193,7 +193,3 @@ interview-pilot/
 ## 许可证
 
 MIT License
-
-## 作者
-
-Lan Zhaolong
