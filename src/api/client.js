@@ -136,6 +136,22 @@ export const api = {
     });
     return res.json();
   },
+
+  async getAiStatus() {
+    const res = await fetch(`${BASE_URL}/ai/status`);
+    return res.json();
+  },
+
+  async getResumeSummary(resumeId, force = false) {
+    const res = await fetch(`${BASE_URL}/resumes/${resumeId}/summary`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ force }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '摘要生成失败');
+    return data;
+  },
 };
 
 export const getFileUrl = filename => `/files/${filename}`;

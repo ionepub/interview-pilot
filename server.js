@@ -4,9 +4,10 @@ const path = require('path');
 const Database = require('better-sqlite3');
 const multer = require('multer');
 const { v4: uuidv4 } = require('uuid');
+const ai = require('./ai');
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 const dbPath = path.join(__dirname, 'database', 'interview.db');
 const uploadsDir = path.join(__dirname, 'data', 'pdfs');
@@ -15,13 +16,18 @@ async function initDB() {
   await fs.mkdir(path.dirname(dbPath), { recursive: true });
   await fs.mkdir(uploadsDir, { recursive: true });
 
-  const schema = await fs.readFile(path.join(__dirname, 'database', 'schema.sql'), 'utf-8');
+  const schema = await fs.readFile(
+    path.join(__dirname, 'database', 'schema.sql'),
+    'utf-8'
+  );
   const db = new Database(dbPath);
   db.exec(schema);
   const addColumnIfMissing = (table, column, definition) => {
     const columns = db.prepare(`PRAGMA table_info(${table})`).all();
     if (!columns.some(existingColumn => existingColumn.name === column)) {
-      db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`).run();
+      db.prepare(
+        `ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`
+      ).run();
     }
   };
   addColumnIfMissing('positions', 'scoring_templates', "TEXT DEFAULT '[]'");
@@ -32,6 +38,9 @@ async function initDB() {
   addColumnIfMissing('resumes', 'scores', "TEXT DEFAULT '[]'");
   addColumnIfMissing('resumes', 'interview_conclusion', "TEXT DEFAULT ''");
   addColumnIfMissing('resumes', 'resume_draft_text', "TEXT DEFAULT ''");
+  addColumnIfMissing('resumes', 'ai_summary', 'TEXT');
+  addColumnIfMissing('resumes', 'ai_summary_generated_at', 'INTEGER');
+  addColumnIfMissing('resumes', 'ai_summary_error', 'TEXT');
   db.close();
   console.log('Database initialized');
 }
@@ -48,7 +57,7 @@ const storage = multer.diskStorage({
   filename: (req, file, cb) => {
     const ext = path.extname(file.originalname);
     cb(null, `${uuidv4()}${ext}`);
-  }
+  },
 });
 
 const upload = multer({ storage });
@@ -78,14 +87,16 @@ app.post('/api/positions', (req, res) => {
     description,
     requirements_text: '',
     interview_framework: [],
-    scoring_templates: []
+    scoring_templates: [],
   });
 });
 
 app.put('/api/positions/:id', (req, res) => {
   const { id } = req.params;
   const { name, description } = req.body;
-  const stmt = db.prepare('UPDATE positions SET name = ?, description = ? WHERE id = ?');
+  const stmt = db.prepare(
+    'UPDATE positions SET name = ?, description = ? WHERE id = ?'
+  );
   stmt.run(name, description, id);
   res.json({ success: true });
 });
@@ -100,7 +111,9 @@ app.delete('/api/positions/:id', (req, res) => {
 app.put('/api/positions/:id/requirements', (req, res) => {
   const { id } = req.params;
   const { requirements_text } = req.body;
-  const stmt = db.prepare('UPDATE positions SET requirements_text = ? WHERE id = ?');
+  const stmt = db.prepare(
+    'UPDATE positions SET requirements_text = ? WHERE id = ?'
+  );
   stmt.run(requirements_text, id);
   res.json({ success: true });
 });
@@ -108,7 +121,9 @@ app.put('/api/positions/:id/requirements', (req, res) => {
 app.put('/api/positions/:id/framework', (req, res) => {
   const { id } = req.params;
   const { interview_framework } = req.body;
-  const stmt = db.prepare('UPDATE positions SET interview_framework = ? WHERE id = ?');
+  const stmt = db.prepare(
+    'UPDATE positions SET interview_framework = ? WHERE id = ?'
+  );
   stmt.run(JSON.stringify(interview_framework), id);
   res.json({ success: true });
 });
@@ -116,7 +131,9 @@ app.put('/api/positions/:id/framework', (req, res) => {
 app.put('/api/positions/:id/scoring-templates', (req, res) => {
   const { id } = req.params;
   const { scoring_templates } = req.body;
-  const stmt = db.prepare('UPDATE positions SET scoring_templates = ? WHERE id = ?');
+  const stmt = db.prepare(
+    'UPDATE positions SET scoring_templates = ? WHERE id = ?'
+  );
   stmt.run(JSON.stringify(scoring_templates), id);
   res.json({ success: true });
 });
@@ -142,6 +159,7 @@ app.get('/api/resumes', (req, res) => {
       : null;
     r.scores = JSON.parse(r.scores || '[]');
     r.resume_draft_text = r.resume_draft_text || '';
+    r.ai_summary = r.ai_summary ? JSON.parse(r.ai_summary) : null;
   });
   res.json(resumes);
 });
@@ -152,7 +170,7 @@ app.post('/api/resumes', upload.single('pdf'), (req, res) => {
     candidate_name,
     interview_time,
     interview_round = '1',
-    interview_direction = ''
+    interview_direction = '',
   } = req.body;
   const id = uuidv4();
   const pdf_path = path.relative(__dirname, req.file.path);
@@ -206,7 +224,7 @@ app.post('/api/resumes', upload.single('pdf'), (req, res) => {
     custom_scoring_template: null,
     scores: [],
     interview_conclusion: '',
-    resume_draft_text: ''
+    resume_draft_text: '',
   });
 });
 
@@ -215,12 +233,17 @@ app.get('/api/resumes/:id', (req, res) => {
   const resume = db.prepare('SELECT * FROM resumes WHERE id = ?').get(id);
   if (resume) {
     resume.notes = JSON.parse(resume.notes || '[]');
-    resume.checked_framework_items = JSON.parse(resume.checked_framework_items || '[]');
+    resume.checked_framework_items = JSON.parse(
+      resume.checked_framework_items || '[]'
+    );
     resume.custom_scoring_template = resume.custom_scoring_template
       ? JSON.parse(resume.custom_scoring_template)
       : null;
     resume.scores = JSON.parse(resume.scores || '[]');
     resume.resume_draft_text = resume.resume_draft_text || '';
+    resume.ai_summary = resume.ai_summary
+      ? JSON.parse(resume.ai_summary)
+      : null;
     res.json(resume);
   } else {
     res.status(404).json({ error: 'Resume not found' });
@@ -229,7 +252,9 @@ app.get('/api/resumes/:id', (req, res) => {
 
 app.delete('/api/resumes/:id', (req, res) => {
   const { id } = req.params;
-  const resume = db.prepare('SELECT pdf_path FROM resumes WHERE id = ?').get(id);
+  const resume = db
+    .prepare('SELECT pdf_path FROM resumes WHERE id = ?')
+    .get(id);
   if (resume) {
     const filePath = path.join(__dirname, resume.pdf_path);
     fs.unlink(filePath).catch(() => {});
@@ -249,14 +274,20 @@ app.put('/api/resumes/:id/notes', (req, res) => {
 app.put('/api/resumes/:id/checked-framework-items', (req, res) => {
   const { id } = req.params;
   const { checked_framework_items } = req.body;
-  const stmt = db.prepare('UPDATE resumes SET checked_framework_items = ? WHERE id = ?');
+  const stmt = db.prepare(
+    'UPDATE resumes SET checked_framework_items = ? WHERE id = ?'
+  );
   stmt.run(JSON.stringify(checked_framework_items), id);
   res.json({ success: true });
 });
 
 app.put('/api/resumes/:id/scoring', (req, res) => {
   const { id } = req.params;
-  const { interview_direction = '', custom_scoring_template = null, scores = [] } = req.body;
+  const {
+    interview_direction = '',
+    custom_scoring_template = null,
+    scores = [],
+  } = req.body;
   const stmt = db.prepare(`
     UPDATE resumes
     SET interview_direction = ?, custom_scoring_template = ?, scores = ?
@@ -274,7 +305,9 @@ app.put('/api/resumes/:id/scoring', (req, res) => {
 app.put('/api/resumes/:id/conclusion', (req, res) => {
   const { id } = req.params;
   const { interview_conclusion = '' } = req.body;
-  const stmt = db.prepare('UPDATE resumes SET interview_conclusion = ? WHERE id = ?');
+  const stmt = db.prepare(
+    'UPDATE resumes SET interview_conclusion = ? WHERE id = ?'
+  );
   stmt.run(interview_conclusion, id);
   res.json({ success: true });
 });
@@ -282,9 +315,62 @@ app.put('/api/resumes/:id/conclusion', (req, res) => {
 app.put('/api/resumes/:id/draft', (req, res) => {
   const { id } = req.params;
   const { resume_draft_text = '' } = req.body;
-  const stmt = db.prepare('UPDATE resumes SET resume_draft_text = ? WHERE id = ?');
+  const stmt = db.prepare(
+    'UPDATE resumes SET resume_draft_text = ? WHERE id = ?'
+  );
   stmt.run(resume_draft_text, id);
   res.json({ success: true });
+});
+
+app.get('/api/ai/status', async (req, res) => {
+  try {
+    res.json(await ai.getAiStatus());
+  } catch (err) {
+    res.status(500).json({ available: false, error: err.message });
+  }
+});
+
+// 生成（或返回缓存的）候选人简历摘要
+app.post('/api/resumes/:id/summary', async (req, res) => {
+  const { id } = req.params;
+  const { force = false } = req.body || {};
+  const resume = db.prepare('SELECT * FROM resumes WHERE id = ?').get(id);
+  if (!resume) {
+    return res.status(404).json({ error: 'Resume not found' });
+  }
+
+  if (!force && resume.ai_summary) {
+    return res.json({
+      summary: JSON.parse(resume.ai_summary),
+      generated_at: resume.ai_summary_generated_at,
+      cached: true,
+      error: resume.ai_summary_error,
+    });
+  }
+
+  try {
+    const { content } = await ai.generateResumeSummary(
+      resume.pdf_path,
+      resume.candidate_name
+    );
+    const now = Date.now();
+    db.prepare(
+      'UPDATE resumes SET ai_summary = ?, ai_summary_generated_at = ?, ai_summary_error = NULL WHERE id = ?'
+    ).run(JSON.stringify(content), now, id);
+    res.json({
+      summary: content,
+      generated_at: now,
+      cached: false,
+      error: null,
+    });
+  } catch (err) {
+    const status = err.code === 'NO_TEXT' ? 422 : 502;
+    db.prepare('UPDATE resumes SET ai_summary_error = ? WHERE id = ?').run(
+      err.message.slice(0, 500),
+      id
+    );
+    res.status(status).json({ error: err.message });
+  }
 });
 
 app.get('/files/:filename', (req, res) => {

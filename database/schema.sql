@@ -22,7 +22,10 @@ CREATE TABLE IF NOT EXISTS resumes (
     custom_scoring_template TEXT,
     scores TEXT DEFAULT '[]',
     interview_conclusion TEXT DEFAULT '',
-    resume_draft_text TEXT DEFAULT ''
+    resume_draft_text TEXT DEFAULT '',
+    ai_summary TEXT,
+    ai_summary_generated_at INTEGER,
+    ai_summary_error TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_resumes_position ON resumes(position_id);

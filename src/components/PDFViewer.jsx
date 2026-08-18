@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Document, Page, pdfjs } from 'react-pdf';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 import 'react-pdf/dist/esm/Page/TextLayer.css';
 import { api, getFileUrl } from '../api/client';
-import { ZoomInIcon, ZoomOutIcon } from 'lucide-react';
+import { ZoomInIcon, ZoomOutIcon, SparklesIcon } from 'lucide-react';
+import ResumeSummaryModal from './ResumeSummaryModal';
 
 pdfjs.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.js`;
 
@@ -12,9 +13,40 @@ export default function PDFViewer({ resume }) {
   const [numPages, setNumPages] = useState(null);
   const [draft, setDraft] = useState('');
   const [saveStatus, setSaveStatus] = useState('');
+  const [showSummary, setShowSummary] = useState(false);
+  const [summaryCache, setSummaryCache] = useState({});
   const resumeRef = useRef(null);
   const draftDirtyRef = useRef(false);
   const draftValueRef = useRef('');
+
+  // 合并本会话内已生成的摘要缓存，避免重复请求
+  const mergedResume = useMemo(() => {
+    if (!resume) return resume;
+    const cache = summaryCache[resume.id];
+    if (!cache) return resume;
+    return {
+      ...resume,
+      ai_summary: resume.ai_summary || cache.summary,
+      ai_summary_generated_at:
+        resume.ai_summary_generated_at || cache.generatedAt,
+    };
+  }, [resume, summaryCache]);
+
+  const handleSummaryUpdate = useCallback(
+    (summary, generatedAt) => {
+      if (!resume) return;
+      setSummaryCache(prev => ({
+        ...prev,
+        [resume.id]: { summary, generatedAt },
+      }));
+    },
+    [resume]
+  );
+
+  // 切换候选人时关闭摘要弹窗，避免显示上一人的内容
+  useEffect(() => {
+    setShowSummary(false);
+  }, [mergedResume?.id]);
 
   useEffect(() => {
     resumeRef.current = resume;
@@ -91,9 +123,23 @@ export default function PDFViewer({ resume }) {
         </button>
         <button
           onClick={() => setScale(1)}
-          className="ml-auto text-sm px-3 py-1 hover:bg-gray-700 rounded"
+          className="text-sm px-3 py-1 hover:bg-gray-700 rounded"
         >
           重置
+        </button>
+        <button
+          onClick={() => setShowSummary(true)}
+          className="ml-auto flex items-center gap-1.5 text-sm px-3 py-1 rounded hover:bg-gray-700 text-blue-400 border border-blue-500/40"
+          title="AI 生成候选人简历摘要"
+        >
+          <SparklesIcon size={15} />
+          AI 摘要
+          {mergedResume?.ai_summary && (
+            <span
+              className="ml-0.5 h-1.5 w-1.5 rounded-full bg-green-400"
+              title="已生成"
+            />
+          )}
         </button>
       </div>
 
@@ -138,6 +184,14 @@ export default function PDFViewer({ resume }) {
         <div className="fixed right-4 bottom-4 bg-green-600 text-white px-4 py-2 rounded shadow-lg text-sm">
           {saveStatus}
         </div>
+      )}
+
+      {showSummary && mergedResume && (
+        <ResumeSummaryModal
+          resume={mergedResume}
+          onClose={() => setShowSummary(false)}
+          onSummaryUpdate={handleSummaryUpdate}
+        />
       )}
     </div>
   );
