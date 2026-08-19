@@ -208,6 +208,7 @@ interview-pilot/
 | `OLLAMA_MODEL` | `deepseek-r1:1.5b` | 使用的本地模型名 |
 | `AI_TIMEOUT_MS` | `180000` | 模型生成超时（毫秒） |
 | `AI_MAX_TEXT_CHARS` | `6000` | 送入模型的简历文本最大字符数 |
+| `RESUME_DETECT_THRESHOLD` | `3` | 内容预检阈值：提取的文本得分 >= 此值才视为简历（防止幻觉） |
 | `PORT` | `3000` | 后端服务端口 |
 
 ## 开发说明
