@@ -364,7 +364,8 @@ app.post('/api/resumes/:id/summary', async (req, res) => {
       error: null,
     });
   } catch (err) {
-    const status = err.code === 'NO_TEXT' ? 422 : 502;
+    const status =
+      err.code === 'NO_TEXT' || err.code === 'NOT_RESUME' ? 422 : 502;
     db.prepare('UPDATE resumes SET ai_summary_error = ? WHERE id = ?').run(
       err.message.slice(0, 500),
       id

@@ -109,6 +109,86 @@ function extractJson(text) {
   }
 }
 
+/**
+ * 启发式检测提取的文本是否像简历，返回评分与判断结论。
+ * 通过扫描时间段、章节标题、联系方式、技能列表、工作动词等特征综合判断。
+ */
+const RESUME_DETECT_THRESHOLD = parseInt(
+  process.env.RESUME_DETECT_THRESHOLD || '3',
+  10
+);
+
+function detectIfResume(text) {
+  const signals = [];
+  let score = 0;
+
+  // 1. 时间段模式（高置信度，每条 2 分）
+  const datePatterns = [
+    /\d{4}\s*[-–]\s*\d{4}/,
+    /\d{4}\s*[-–]\s*(?:Present|至今)/i,
+    /\d{4}\s*年\s*[-–]\s*(?:\d{4}\s*年|至今)/,
+  ];
+  for (const pattern of datePatterns) {
+    const matches = text.match(pattern);
+    if (matches) {
+      score += 2 * matches.length;
+      signals.push(`时间段 x${matches.length}`);
+    }
+  }
+
+  // 2. 简历章节标题（高置信度，每条 2 分）
+  const sectionHeaders = [
+    /\b(?:EXPERIENCE|EDUCATION|SKILLS|PROJECTS|EMPLOYMENT|WORK\s*HISTORY|PROFESSIONAL\s*EXPERIENCE|TECHNICAL\s*SKILLS|SUMMARY|CAREER)\b/i,
+    /(?:工作经历|教育背景|项目经验|专业技能|个人简介|工作履历|项目经历|教育经历|自我评价|职业技能)/,
+  ];
+  for (const pattern of sectionHeaders) {
+    const matches = text.match(pattern);
+    if (matches) {
+      score += 2 * matches.length;
+      signals.push(`章节标题 x${matches.length}`);
+    }
+  }
+
+  // 3. 联系方式（中置信度，每项 1 分）
+  if (/[\w.+-]+@[\w-]+\.[\w.-]+/.test(text)) {
+    score += 1;
+    signals.push('邮箱');
+  }
+  if (/\d{3}-?\d{4}-?\d{4}/.test(text)) {
+    // 宽松手机/电话格式
+    score += 1;
+    signals.push('电话');
+  }
+  if (/Phone|电话|手机|Contact|联系方式/.test(text)) {
+    score += 1;
+    signals.push('联系方式字段');
+  }
+
+  // 4. 技能列表特征（中置信度，命中 2 分）
+  if (
+    /(?:Skills?|技能|技术栈|专长|专业技能)\s*[:：].*(?:,|，|、)/i.test(text)
+  ) {
+    score += 2;
+    signals.push('技能列表');
+  }
+
+  // 5. 工作相关动作动词（低置信度，>=2 个得 1 分）
+  const workVerbs =
+    /(?:负责|参与|设计|实现|开发|优化|维护|搭建|lead|built|developed|managed|designed|implemented|created)/gi;
+  const verbMatches = text.match(workVerbs);
+  if (verbMatches && verbMatches.length >= 2) {
+    score += 1;
+    signals.push(`工作动词 x${verbMatches.length}`);
+  }
+
+  return {
+    isResume: score >= RESUME_DETECT_THRESHOLD,
+    score,
+    threshold: RESUME_DETECT_THRESHOLD,
+    signals,
+  };
+}
+
 const SUMMARY_PROMPT = (
   text,
   name
@@ -147,6 +227,18 @@ async function generateResumeSummary(pdfPath, candidateName = '该候选人') {
       '无法从该 PDF 中提取有效文本（可能是扫描件或加密文件），请确认简历为可复制的文本型 PDF'
     );
     error.code = 'NO_TEXT';
+    throw error;
+  }
+
+  // 内容预检：判断是否像简历，防止将非简历内容送入 LLM 产生幻觉
+  const { isResume, score, threshold, signals } = detectIfResume(text);
+  if (!isResume) {
+    const errorDetail = { score, threshold, signals };
+    const error = new Error(
+      `该 PDF 内容未检测到足够的简历特征（得分 ${score}/${threshold}），无法生成摘要。请确认上传的是候选人简历 PDF。\n检测到的线索：${signals.length ? signals.join('、') : '无'}`
+    );
+    error.code = 'NOT_RESUME';
+    error.detail = errorDetail;
     throw error;
   }
 
