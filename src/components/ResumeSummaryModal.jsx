@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import {
   SparklesIcon,
@@ -6,6 +6,8 @@ import {
   RefreshCwIcon,
   Loader2Icon,
   AlertTriangleIcon,
+  FlagIcon,
+  CheckCircleIcon,
 } from 'lucide-react';
 
 const EMPTY_FIELDS = {
@@ -66,7 +68,30 @@ export default function ResumeSummaryModal({
   );
   const [aiStatus, setAiStatus] = useState(null);
   const [elapsed, setElapsed] = useState(0);
+  const [feedbackText, setFeedbackText] = useState('');
+  const [showFeedbackForm, setShowFeedbackForm] = useState(false);
+  const [feedbackSubmitting, setFeedbackSubmitting] = useState(false);
+  const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
   const requestSeqRef = useRef(0);
+
+  const handleSubmitFeedback = useCallback(async () => {
+    if (!feedbackText.trim() || !resume) return;
+    setFeedbackSubmitting(true);
+    try {
+      await api.createFeedback({
+        resume_id: resume.id,
+        candidate_name: resume.candidate_name || '',
+        summary_snapshot: summary,
+        feedback_text: feedbackText.trim(),
+      });
+      setFeedbackSubmitted(true);
+      setShowFeedbackForm(false);
+    } catch {
+      // 静默失败，个人工具不必太苛求
+    } finally {
+      setFeedbackSubmitting(false);
+    }
+  }, [feedbackText, resume, summary]);
 
   // 切换候选人时重置所有状态，并使进行中的请求失效
   useEffect(() => {
@@ -251,6 +276,65 @@ export default function ResumeSummaryModal({
             )}
           </ul>
         </Section>
+
+        {/* 反馈区域 */}
+        <div className="border-t border-gray-700 pt-3">
+          {feedbackSubmitted ? (
+            <div className="flex items-center gap-2 text-xs text-green-400">
+              <CheckCircleIcon size={14} />
+              反馈已提交，感谢！
+              <button
+                onClick={() => {
+                  setFeedbackSubmitted(false);
+                  setFeedbackText('');
+                }}
+                className="ml-2 text-gray-500 underline hover:text-gray-300"
+              >
+                继续反馈
+              </button>
+            </div>
+          ) : showFeedbackForm ? (
+            <div className="space-y-2">
+              <label className="text-xs text-gray-400">
+                请描述摘要中不准确的地方：
+              </label>
+              <textarea
+                value={feedbackText}
+                onChange={e => setFeedbackText(e.target.value)}
+                placeholder="例如：工作年限估算错误，缺少某段项目经历…"
+                className="w-full resize-none rounded border border-gray-600 bg-gray-700 p-2 text-xs text-gray-200 outline-none focus:border-blue-500"
+                rows={3}
+                disabled={feedbackSubmitting}
+              />
+              <div className="flex gap-2">
+                <button
+                  onClick={handleSubmitFeedback}
+                  disabled={!feedbackText.trim() || feedbackSubmitting}
+                  className="rounded bg-blue-600 px-3 py-1 text-xs text-white hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {feedbackSubmitting ? '提交中…' : '提交反馈'}
+                </button>
+                <button
+                  onClick={() => {
+                    setShowFeedbackForm(false);
+                    setFeedbackText('');
+                  }}
+                  className="rounded px-3 py-1 text-xs text-gray-400 hover:bg-gray-700"
+                >
+                  取消
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              onClick={() => setShowFeedbackForm(true)}
+              className="inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-300"
+            >
+              <FlagIcon size={13} />
+              发现不准确？提交反馈
+            </button>
+          )}
+        </div>
       </div>
     );
   };

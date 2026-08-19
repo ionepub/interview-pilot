@@ -374,6 +374,48 @@ app.post('/api/resumes/:id/summary', async (req, res) => {
   }
 });
 
+// 提交反馈（摘要准确性问题）
+app.post('/api/feedback', (req, res) => {
+  const { resume_id, candidate_name, summary_snapshot, feedback_text } =
+    req.body;
+  if (!resume_id || !feedback_text) {
+    return res
+      .status(400)
+      .json({ error: '缺少必要字段 resume_id 或 feedback_text' });
+  }
+  const id = uuidv4();
+  db.prepare(
+    'INSERT INTO feedbacks (id, resume_id, candidate_name, summary_snapshot, feedback_text, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(
+    id,
+    resume_id,
+    candidate_name || '',
+    JSON.stringify(summary_snapshot || null),
+    feedback_text,
+    Date.now()
+  );
+  res.json({ success: true, id });
+});
+
+// 获取反馈列表
+app.get('/api/feedback', (req, res) => {
+  const items = db
+    .prepare('SELECT * FROM feedbacks ORDER BY created_at DESC')
+    .all();
+  items.forEach(f => {
+    f.summary_snapshot = f.summary_snapshot
+      ? JSON.parse(f.summary_snapshot)
+      : null;
+  });
+  res.json(items);
+});
+
+// 删除反馈（已处理）
+app.delete('/api/feedback/:id', (req, res) => {
+  db.prepare('DELETE FROM feedbacks WHERE id = ?').run(req.params.id);
+  res.json({ success: true });
+});
+
 app.get('/files/:filename', (req, res) => {
   const { filename } = req.params;
   const filePath = path.join(uploadsDir, filename);

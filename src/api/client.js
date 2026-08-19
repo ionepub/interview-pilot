@@ -152,6 +152,37 @@ export const api = {
     if (!res.ok) throw new Error(data.error || '摘要生成失败');
     return data;
   },
+
+  async createFeedback({
+    resume_id,
+    candidate_name,
+    summary_snapshot,
+    feedback_text,
+  }) {
+    const res = await fetch(`${BASE_URL}/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        resume_id,
+        candidate_name,
+        summary_snapshot,
+        feedback_text,
+      }),
+    });
+    return res.json();
+  },
+
+  async getFeedbackList() {
+    const res = await fetch(`${BASE_URL}/feedback`);
+    return res.json();
+  },
+
+  async deleteFeedback(id) {
+    const res = await fetch(`${BASE_URL}/feedback/${id}`, {
+      method: 'DELETE',
+    });
+    return res.json();
+  },
 };
 
 export const getFileUrl = filename => `/files/${filename}`;

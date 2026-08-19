@@ -30,3 +30,16 @@ CREATE TABLE IF NOT EXISTS resumes (
 
 CREATE INDEX IF NOT EXISTS idx_resumes_position ON resumes(position_id);
 CREATE INDEX IF NOT EXISTS idx_resumes_time ON resumes(interview_time DESC);
+
+-- AI 摘要反馈表
+CREATE TABLE IF NOT EXISTS feedbacks (
+    id TEXT PRIMARY KEY,
+    resume_id TEXT NOT NULL,
+    candidate_name TEXT NOT NULL,
+    summary_snapshot TEXT,
+    feedback_text TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_feedbacks_resume ON feedbacks(resume_id);
+CREATE INDEX IF NOT EXISTS idx_feedbacks_time ON feedbacks(created_at DESC);
