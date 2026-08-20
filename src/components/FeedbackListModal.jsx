@@ -42,19 +42,22 @@ export default function FeedbackListModal({ onClose, onNavigateToResume }) {
 
   const formatFullSummary = snapshot => {
     if (!snapshot) return null;
-    const lines = [];
-    if (snapshot.education) lines.push(`教育背景：${snapshot.education}`);
-    if (snapshot.work_years) lines.push(`工作年限：${snapshot.work_years}`);
+    const items = [];
+    if (snapshot.education)
+      items.push({ label: '教育背景', value: snapshot.education });
+    if (snapshot.work_years)
+      items.push({ label: '工作年限', value: snapshot.work_years });
     if (snapshot.skills?.length)
-      lines.push(`技能栈：${snapshot.skills.join('、')}`);
+      items.push({ label: '技能栈', value: snapshot.skills.join('、') });
     if (snapshot.experience)
-      lines.push(`工作经历：${truncate(snapshot.experience, 200)}`);
+      items.push({ label: '工作经历', value: snapshot.experience });
     if (snapshot.highlights?.length)
-      lines.push(`亮点：${snapshot.highlights.join('；')}`);
+      items.push({ label: '亮点', value: snapshot.highlights.join('；') });
     if (snapshot.risks?.length)
-      lines.push(`风险：${snapshot.risks.join('；')}`);
-    if (snapshot.summary) lines.push(`总体评价：${snapshot.summary}`);
-    return lines.join('\n');
+      items.push({ label: '风险', value: snapshot.risks.join('；') });
+    if (snapshot.summary)
+      items.push({ label: '总体评价', value: snapshot.summary });
+    return items;
   };
 
   const toggleExpandSummary = id => {
@@ -117,7 +120,9 @@ export default function FeedbackListModal({ onClose, onNavigateToResume }) {
               <tbody>
                 {items.map(item => {
                   const isExpanded = expandedSummary.has(item.id);
-                  const fullSummary = formatFullSummary(item.summary_snapshot);
+                  const fullSummaryItems = formatFullSummary(
+                    item.summary_snapshot
+                  );
 
                   return (
                     <React.Fragment key={item.id}>
@@ -135,10 +140,10 @@ export default function FeedbackListModal({ onClose, onNavigateToResume }) {
                             <ExternalLinkIcon size={11} />
                           </button>
                         </td>
-                        <td className="py-2 pr-2 text-xs max-w-[200px]">
+                        <td className="py-2 pr-2 text-xs max-w-[160px] overflow-hidden">
                           <button
                             onClick={() => toggleExpandSummary(item.id)}
-                            className="flex items-start gap-1 text-left text-gray-400 hover:text-gray-200"
+                            className="flex w-full items-start gap-1 text-left text-gray-400 hover:text-gray-200"
                             title={isExpanded ? '收起' : '展开完整摘要'}
                           >
                             {isExpanded ? (
@@ -152,10 +157,8 @@ export default function FeedbackListModal({ onClose, onNavigateToResume }) {
                                 className="mt-0.5 shrink-0"
                               />
                             )}
-                            <span className={isExpanded ? '' : 'truncate'}>
-                              {isExpanded && fullSummary
-                                ? fullSummary
-                                : getSummarySnippet(item.summary_snapshot)}
+                            <span className="truncate">
+                              {getSummarySnippet(item.summary_snapshot)}
                             </span>
                           </button>
                         </td>
@@ -177,6 +180,24 @@ export default function FeedbackListModal({ onClose, onNavigateToResume }) {
                           </button>
                         </td>
                       </tr>
+                      {isExpanded && fullSummaryItems && (
+                        <tr className="border-b border-gray-700/50">
+                          <td colSpan={6} className="px-8 py-3">
+                            <div className="space-y-2">
+                              {fullSummaryItems.map((field, i) => (
+                                <div key={i} className="flex gap-3 text-xs">
+                                  <span className="w-20 shrink-0 font-medium text-gray-500">
+                                    {field.label}
+                                  </span>
+                                  <span className="text-gray-300 break-words">
+                                    {field.value}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
                     </React.Fragment>
                   );
                 })}
