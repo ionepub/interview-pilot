@@ -73,15 +73,23 @@ export default function ResumeSummaryModal({
   const [feedbackSubmitting, setFeedbackSubmitting] = useState(false);
   const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
   const requestSeqRef = useRef(0);
+  // 用 ref 持久化最新摘要值，保证提交反馈时闭包始终捕获最新内容
+  const latestSummaryRef = useRef(summary);
+
+  useEffect(() => {
+    latestSummaryRef.current = summary;
+  }, [summary]);
 
   const handleSubmitFeedback = useCallback(async () => {
     if (!feedbackText.trim() || !resume) return;
+    const snapshot = latestSummaryRef.current;
+    if (!snapshot) return;
     setFeedbackSubmitting(true);
     try {
       await api.createFeedback({
         resume_id: resume.id,
         candidate_name: resume.candidate_name || '',
-        summary_snapshot: summary,
+        summary_snapshot: snapshot,
         feedback_text: feedbackText.trim(),
       });
       setFeedbackSubmitted(true);
@@ -91,7 +99,7 @@ export default function ResumeSummaryModal({
     } finally {
       setFeedbackSubmitting(false);
     }
-  }, [feedbackText, resume, summary]);
+  }, [feedbackText, resume]);
 
   // 切换候选人时重置所有状态，并使进行中的请求失效
   useEffect(() => {
