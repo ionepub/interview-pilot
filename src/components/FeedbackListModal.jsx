@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import {
   XIcon,
   CheckCircleIcon,
-  TrashIcon,
   MessageSquareIcon,
+  ExternalLinkIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
 } from 'lucide-react';
 
-export default function FeedbackListModal({ onClose }) {
+export default function FeedbackListModal({ onClose, onNavigateToResume }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [expandedSummary, setExpandedSummary] = useState(new Set());
 
   useEffect(() => {
     api
@@ -35,6 +38,37 @@ export default function FeedbackListModal({ onClose }) {
     if (!snapshot) return '—';
     const s = snapshot.summary || snapshot.education || '';
     return truncate(s, 80);
+  };
+
+  const formatFullSummary = snapshot => {
+    if (!snapshot) return null;
+    const lines = [];
+    if (snapshot.education) lines.push(`教育背景：${snapshot.education}`);
+    if (snapshot.work_years) lines.push(`工作年限：${snapshot.work_years}`);
+    if (snapshot.skills?.length)
+      lines.push(`技能栈：${snapshot.skills.join('、')}`);
+    if (snapshot.experience)
+      lines.push(`工作经历：${truncate(snapshot.experience, 200)}`);
+    if (snapshot.highlights?.length)
+      lines.push(`亮点：${snapshot.highlights.join('；')}`);
+    if (snapshot.risks?.length)
+      lines.push(`风险：${snapshot.risks.join('；')}`);
+    if (snapshot.summary) lines.push(`总体评价：${snapshot.summary}`);
+    return lines.join('\n');
+  };
+
+  const toggleExpandSummary = id => {
+    setExpandedSummary(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleNavigate = resumeId => {
+    onNavigateToResume?.(resumeId);
+    onClose?.();
   };
 
   return (
@@ -81,39 +115,71 @@ export default function FeedbackListModal({ onClose }) {
                 </tr>
               </thead>
               <tbody>
-                {items.map(item => (
-                  <tr
-                    key={item.id}
-                    className="border-b border-gray-700/50 hover:bg-gray-700/30"
-                  >
-                    <td className="py-2 pr-2 text-gray-200 whitespace-nowrap">
-                      {item.candidate_name || '—'}
-                    </td>
-                    <td className="py-2 pr-2 text-gray-400 font-mono text-xs">
-                      {truncateId(item.resume_id)}
-                    </td>
-                    <td className="py-2 pr-2 text-gray-400 text-xs max-w-[180px] truncate">
-                      {getSummarySnippet(item.summary_snapshot)}
-                    </td>
-                    <td className="py-2 pr-2 text-gray-200 max-w-[200px]">
-                      <div className="truncate" title={item.feedback_text}>
-                        {item.feedback_text}
-                      </div>
-                    </td>
-                    <td className="py-2 pr-2 text-gray-400 text-xs whitespace-nowrap">
-                      {formatTime(item.created_at)}
-                    </td>
-                    <td className="py-2 text-right">
-                      <button
-                        onClick={() => handleDelete(item.id)}
-                        className="p-1 text-gray-500 hover:text-red-400 hover:bg-gray-700 rounded"
-                        title="标记已处理"
-                      >
-                        <CheckCircleIcon size={14} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {items.map(item => {
+                  const isExpanded = expandedSummary.has(item.id);
+                  const fullSummary = formatFullSummary(item.summary_snapshot);
+
+                  return (
+                    <React.Fragment key={item.id}>
+                      <tr className="border-b border-gray-700/50 hover:bg-gray-700/30">
+                        <td className="py-2 pr-2 text-gray-200 whitespace-nowrap">
+                          {item.candidate_name || '—'}
+                        </td>
+                        <td className="py-2 pr-2">
+                          <button
+                            onClick={() => handleNavigate(item.resume_id)}
+                            className="inline-flex items-center gap-1 font-mono text-xs text-blue-400 hover:text-blue-300 underline-offset-2 hover:underline"
+                            title="点击跳转到该候选人简历"
+                          >
+                            {truncateId(item.resume_id)}
+                            <ExternalLinkIcon size={11} />
+                          </button>
+                        </td>
+                        <td className="py-2 pr-2 text-xs max-w-[200px]">
+                          <button
+                            onClick={() => toggleExpandSummary(item.id)}
+                            className="flex items-start gap-1 text-left text-gray-400 hover:text-gray-200"
+                            title={isExpanded ? '收起' : '展开完整摘要'}
+                          >
+                            {isExpanded ? (
+                              <ChevronDownIcon
+                                size={14}
+                                className="mt-0.5 shrink-0"
+                              />
+                            ) : (
+                              <ChevronRightIcon
+                                size={14}
+                                className="mt-0.5 shrink-0"
+                              />
+                            )}
+                            <span className={isExpanded ? '' : 'truncate'}>
+                              {isExpanded && fullSummary
+                                ? fullSummary
+                                : getSummarySnippet(item.summary_snapshot)}
+                            </span>
+                          </button>
+                        </td>
+                        <td className="py-2 pr-2 text-gray-200 max-w-[200px]">
+                          <div className="truncate" title={item.feedback_text}>
+                            {item.feedback_text}
+                          </div>
+                        </td>
+                        <td className="py-2 pr-2 text-gray-400 text-xs whitespace-nowrap">
+                          {formatTime(item.created_at)}
+                        </td>
+                        <td className="py-2 text-right">
+                          <button
+                            onClick={() => handleDelete(item.id)}
+                            className="p-1 text-gray-500 hover:text-red-400 hover:bg-gray-700 rounded"
+                            title="标记已处理"
+                          >
+                            <CheckCircleIcon size={14} />
+                          </button>
+                        </td>
+                      </tr>
+                    </React.Fragment>
+                  );
+                })}
               </tbody>
             </table>
           )}

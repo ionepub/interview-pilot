@@ -347,7 +347,10 @@ export default function Sidebar({
       </div>
 
       {showFeedbackList && (
-        <FeedbackListModal onClose={() => setShowFeedbackList(false)} />
+        <FeedbackListModal
+          onClose={() => setShowFeedbackList(false)}
+          onNavigateToResume={onResumeSelect}
+        />
       )}
     </>
   );
